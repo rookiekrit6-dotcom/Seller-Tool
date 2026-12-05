@@ -205,6 +205,32 @@ nav.tabs a .stk{width:24px;height:24px}
 @media (prefers-reduced-motion:reduce){#kitToast{transition:none}}
 @media print{.kit-ctl,.kit-say,#kitToast{display:none !important}}
 
+
+/* ---- motion: light, once, off when effects are off / reduced motion / print ---- */
+@keyframes mBoxIn{0%{transform:translateY(-46px) rotate(-14deg);opacity:0}55%{transform:translateY(3px) rotate(4deg);opacity:1}78%{transform:translateY(-3px) rotate(-1deg)}100%{transform:none}}
+@keyframes mTape{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
+html.mo header.top h1 svg{animation:mBoxIn .75s cubic-bezier(.3,1.3,.5,1) both;transform-origin:50% 90%}
+html.mo header.top h1 svg path:last-child{stroke-dasharray:24;animation:mTape .3s .6s ease-out both}
+html.mo .rv{opacity:0;transform:translateY(16px);transition:opacity .45s ease,transform .45s ease}
+html.mo .rv.in{opacity:1;transform:none}
+@keyframes mPop{40%{transform:scale(1.12)}}
+html.mo .m-pop{animation:mPop .35s ease}
+@keyframes mLoss{0%,100%{text-shadow:none}30%{text-shadow:0 0 14px rgba(179,38,30,.75)}}
+html.mo .m-loss{animation:mLoss .7s ease}
+@keyframes mGrow{from{transform:scaleX(0)}}
+html.mo .bar.m-grow{transform-origin:left;animation:mGrow .6s ease-out}
+@keyframes mFlip{from{transform:perspective(700px) rotateX(-75deg);opacity:0}to{transform:none;opacity:1}}
+html.mo #lOut .lb.m-new{animation:mFlip .45s ease-out both;transform-origin:50% 0}
+.mbar{position:fixed;left:10px;right:10px;bottom:10px;z-index:40;display:flex;align-items:center;gap:10px;padding:10px 14px;border:0;border-radius:14px;background:var(--ink);color:#fff;font:inherit;text-align:left;box-shadow:0 10px 24px -8px rgba(0,0,0,.45);transform:translateY(140%);transition:transform .3s ease;cursor:pointer}
+.mbar.on{transform:none}
+.mbar small{opacity:.8;font-size:.85rem}
+.mbar b{font-family:var(--f-num);font-size:1.25rem;font-variant-numeric:tabular-nums;margin-left:auto}
+.mbar b.neg{color:#ff9d94}
+.mbar .pill{font-size:.8rem}
+@media(min-width:860px){.mbar{display:none}}
+@media(max-width:859px){body{padding-bottom:76px}}
+@media(prefers-reduced-motion:reduce){.mbar{transition:none}}
+@media print{.mbar{display:none !important}.rv{opacity:1 !important;transform:none !important}html.mo *{animation:none !important}}
 </style>
 </head>
 <body>
@@ -577,7 +603,7 @@ document.addEventListener('click',e=>{if(!S.snd)return;const b=e.target.closest(
 
 window.KIT={icon,ICO,SFX,say,stop,burst,toast,speakButton,controls,
   win(el,color,big){SFX.win();burst(el,color,big)},
-  get sound(){return S.snd},get fxOk(){return jl.ok}};
+  get sound(){return S.snd},get fx(){return S.fx&&!reduce},get fxOk(){return jl.ok}};
 })();
 
 </script>
@@ -878,6 +904,46 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(t.id==='cGo')setTimeout(()=>K.win(t,'#f2a31b'),30);
   if(t.id==='saveImg')K.SFX.coin();
   if(t.matches('[data-copy]'))K.SFX.paper();});
+})();
+</script>
+<script>
+/* ===== motion: header box, count-up, reveal on scroll, label flip, phone profit bar ===== */
+(function(){const K=window.KIT,$=id=>document.getElementById(id),H=document.documentElement;
+const on=()=>!!(K&&K.fx);const sync=()=>H.classList.toggle('mo',on());sync();
+document.addEventListener('click',e=>{if(e.target.closest('#kitFx'))setTimeout(sync,0)});
+const pulse=(el,c)=>{if(!on())return;el.classList.remove(c);void el.offsetWidth;el.classList.add(c);setTimeout(()=>el.classList.remove(c),800)};
+// reveal cards below the first screen, once
+if('IntersectionObserver' in window){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);
+  if(e.target.contains($('oBar')))pulse($('oBar'),'m-grow')}}),{rootMargin:'0px 0px -8% 0px'});
+  document.querySelectorAll('main .card').forEach(c=>{const r=c.getBoundingClientRect();if(c.offsetParent&&r.top<innerHeight)return;c.classList.add('rv');io.observe(c)})}
+// net profit counts from the old value to the new one; the final text is always calc()'s own text
+const net=$('oNet'),pill=$('oPill'),card=net.closest('[aria-live]');
+const mb=document.createElement('button');mb.type='button';mb.className='mbar';mb.setAttribute('aria-label','ดูผลลัพธ์กำไร');
+mb.innerHTML='<small>กำไรสุทธิ / ออเดอร์</small><span class="pill"></span><b></b>';document.body.appendChild(mb);
+const mbN=mb.querySelector('b'),mbP=mb.querySelector('.pill');
+const val=t=>{const n=parseFloat(String(t).replace(/[^\d.\-]/g,''));return isFinite(n)?n:0};
+let shown=val(net.textContent),raf=0,lastNeg=shown<0,lastPill=pill.className;
+const paint=t=>{net.textContent=t;mbN.textContent=t};
+function mirror(){mbN.className=net.style.color.includes('bad')?'neg':'';mbP.className=pill.className;mbP.textContent=pill.textContent}
+const orig=window.calc;window.calc=function(){cancelAnimationFrame(raf);card&&card.removeAttribute('aria-busy');const r=orig.apply(this,arguments);const fin=net.textContent,to=val(fin),from=shown;shown=to;mirror();
+  const neg=to<0;if(neg&&!lastNeg)pulse(net,'m-loss');
+  if(!neg&&lastNeg&&on()&&K.burst)setTimeout(()=>K.burst(pill,'#16794c'),30);lastNeg=neg;
+  if(!on()||from===to||typeof baht!=='function'){paint(fin);return r}
+  card&&card.setAttribute('aria-busy','true');const t0=performance.now(),d=Math.min(700,350+Math.abs(to-from)/4);
+  (function f(now){const p=Math.min(1,(now-t0)/d),e=1-Math.pow(1-p,3);
+    if(p<1){paint(baht(from+(to-from)*e)+' ฿');raf=requestAnimationFrame(f)}else{paint(fin);card&&card.removeAttribute('aria-busy')}})(t0);return r};
+new MutationObserver(()=>{mirror();if(pill.className!==lastPill){lastPill=pill.className;pulse(pill,'m-pop')}}).observe(pill,{attributes:true,childList:true,characterData:true,subtree:true});
+mirror();mbN.textContent=net.textContent;mbN.className=shown<0?'neg':'';
+// phone: show the bar while typing on the profit tab and the real result is off screen
+let resIn=true,inForm=false;const res=net.closest('.card');
+const upd=()=>mb.classList.toggle('on',!resIn&&inForm&&$('v-profit').classList.contains('on'));
+if('IntersectionObserver' in window){new IntersectionObserver(es=>{resIn=es[es.length-1].isIntersecting;upd()}).observe(res);
+  const fc=$('price').closest('.card');new IntersectionObserver(es=>{inForm=es[es.length-1].isIntersecting;upd()},{rootMargin:'-20% 0px -30% 0px'}).observe(fc)}
+addEventListener('hashchange',upd);
+mb.addEventListener('click',()=>{res.scrollIntoView({behavior:on()?'smooth':'auto',block:'start'});pulse(net,'m-pop')});
+// labels: only newly added ones flip in
+let nL=$('lOut').querySelectorAll('.lb').length;
+new MutationObserver(()=>{const ls=$('lOut').querySelectorAll('.lb');if(ls.length>nL)for(let i=nL;i<ls.length;i++){ls[i].classList.add('m-new');ls[i].style.animationDelay=Math.min(i-nL,5)*70+'ms'}nL=ls.length}).observe($('lOut'),{childList:true});
 })();
 </script>
 </body>
